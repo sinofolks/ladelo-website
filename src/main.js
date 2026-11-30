@@ -1,21 +1,9 @@
 import { initHero } from './hero.js';
 import { initWash } from './wash.js';
 
-// ---------- Purchase & download ----------
-// TODO(Paddle): replace with Paddle.js checkout once the Paddle account is approved, e.g.
-//   Paddle.Initialize({ token: 'live_…' });
-//   Paddle.Checkout.open({ items: [{ priceId: 'pri_…', quantity: 1 }] });
-const DOWNLOAD_URL = ''; // e.g. https://download.ladelo.app/Ladelo.dmg
+import { configurePurchaseLinks } from './purchase.js';
 
-for (const a of document.querySelectorAll('[data-buy]')) {
-  a.addEventListener('click', (e) => {
-    e.preventDefault();
-    alert('Checkout is coming soon.');
-  });
-}
-for (const a of document.querySelectorAll('[data-download]')) {
-  if (DOWNLOAD_URL) a.href = DOWNLOAD_URL;
-}
+configurePurchaseLinks();
 const year = document.getElementById('year');
 if (year) year.textContent = String(new Date().getFullYear());
 

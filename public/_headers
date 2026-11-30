@@ -1,0 +1,6 @@
+/downloads/*.dmg
+  Content-Disposition: attachment
+
+/updates/appcast.xml
+  Content-Type: application/xml; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate

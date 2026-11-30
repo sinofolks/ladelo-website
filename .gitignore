@@ -1,3 +1,8 @@
 node_modules
 dist
 .DS_Store
+dist-sandbox
+.env*.local
+.env.sandbox
+public/downloads/*
+!public/downloads/SHA256SUMS
