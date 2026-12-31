@@ -1,3 +1,4 @@
+import { getLocale, t } from './i18n.js';
 // The hero: a Mac desktop whose crowded menu bar gets tidied by the firefighter.
 // Click the helmet to drop the ladder; click an app on the ladder to bring it back.
 // World units are CSS pixels, origin at the canvas centre, y up.
@@ -158,11 +159,19 @@ export function initHero(container, ui) {
 
   // ---------- Layout ----------
   let W = 1, H = 1, L = {};
+  let layoutPending = false;
   const toWorld = (x, y, z = 0, out = new THREE.Vector3()) => out.set(x - W / 2, H / 2 - y, z);
 
   function layout() {
+    // Tweens capture their starting coordinates. Reflow once the current show
+    // finishes so a language change cannot move its targets halfway through.
+    if (busy) {
+      layoutPending = true;
+      return;
+    }
     const r = container.getBoundingClientRect();
     if (r.width < 100 || r.height < 100) return;
+    layoutPending = false;
     W = Math.round(r.width);
     H = Math.round(r.height);
     renderer.setSize(W, H, false);
@@ -244,24 +253,42 @@ export function initHero(container, ui) {
     shadow.scale.set(L.S * 0.7, L.S * 0.18, 1);
     for (const ic of icons) ic.mesh.scale.setScalar(ic.where === 'ladder' ? L.tile : L.icon);
     snapBar();
+    if (ladderOpen) {
+      const list = icons.filter(ic => ic.where === 'ladder').sort((a, b) => a.order - b.order);
+      const slots = tileSlots(list.length);
+      list.forEach((ic, i) => {
+        ic.slotPos = slots[i];
+        ic.mesh.position.copy(toWorld(slots[i].x, slots[i].y, 10));
+      });
+      if (slots.length) {
+        const len = slots.at(-1).y - (L.y0 + L.mb) + L.tile * 0.9;
+        setLadderLength(len);
+        const gx = L.helmetX - L.tile - (L.mobile ? 16 : 20) - L.S * 0.55;
+        const gy = L.y0 + L.mb + len + L.S * 0.15;
+        placeFF(gx, gy, 40);
+        setShadow(true, gy);
+      }
+    }
+    hoverTile = null;
+    ui.tooltip?.(null);
     ui.layout?.(L, { helmetX: L.helmetX, barY: L.barY, W, H });
   }
 
   const menuFont = (w) => `${w} ${L.mobile ? 12 : 15}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif`;
-  const MENUS = ['Notes', 'File', 'Edit', 'Format', 'View', 'Window'];
+  const menus = () => ['notes', 'file', 'edit', 'format', 'view', 'window'].map(key => t(`hero.menu.${key}`));
   function clockText() {
     const now = new Date();
     return L.mobile
-      ? now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-      : now.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) +
-          '  ' + now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+      ? now.toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' })
+      : now.toLocaleString(getLocale(), { weekday: 'short', month: 'short', day: 'numeric' }) +
+          '  ' + now.toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' });
   }
   function measureMenu() {
     const c = desk.ctx;
     L.menuEnds = [42]; // left edge after the logo, then after each app menu
     let x = 42;
     if (!L.mobile) {
-      MENUS.forEach((t, i) => {
+      menus().forEach((t, i) => {
         c.font = menuFont(i === 0 ? 700 : 500);
         x += c.measureText(t).width + 18;
         L.menuEnds.push(x);
@@ -321,7 +348,7 @@ export function initHero(container, ui) {
     c.fill();
     x += 24;
     if (!L.mobile) {
-      MENUS.slice(0, L.menuCount).forEach((t, i) => {
+      menus().slice(0, L.menuCount).forEach((t, i) => {
         c.font = menuFont(i === 0 ? 700 : 500);
         c.fillText(t, x, y0 + mb / 2 + 1);
         x += c.measureText(t).width + 18;
@@ -565,6 +592,10 @@ export function initHero(container, ui) {
   // ---------- Tidy show ----------
   let busy = false;
   let tidied = false;
+  function finishTransition() {
+    busy = false;
+    if (layoutPending) layout();
+  }
   async function tidy() {
     if (busy) return;
     busy = true;
@@ -590,8 +621,8 @@ export function initHero(container, ui) {
     drawBadge(helmetList().length);
     await wait(0.25);
     await hopIn();
-    busy = false;
     tidied = true;
+    finishTransition();
     ui.hint?.('helmet');
   }
 
@@ -695,7 +726,7 @@ export function initHero(container, ui) {
     if (!reduced) await sprayTiles(list);
     // done: stands holding the hose, like the app
     pose = (t) => ff.spray(0.15, 0);
-    busy = false;
+    finishTransition();
     ui.hint?.('ladder');
   }
 
@@ -881,7 +912,7 @@ export function initHero(container, ui) {
     bounceHelmet();
     drawBadge(helmetList().length);
     ladderOpen = false;
-    busy = false;
+    finishTransition();
     ui.state?.('closed');
     ui.hint?.(helmetList().length ? 'helmet' : null);
   }
@@ -1051,6 +1082,7 @@ export function initHero(container, ui) {
   layout();
   drawBadge(0);
   new ResizeObserver(() => layout()).observe(container);
+  window.addEventListener('ladelo:languagechange', () => layout());
   setInterval(() => running && drawDesk(), 30000);
 
   let started = false;

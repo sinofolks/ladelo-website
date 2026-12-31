@@ -148,11 +148,11 @@ def prepare(version, distribution):
 
 def main():
     if sys.argv[1:] == ["--download-url"]:
-        version, _, length = release_item(FEED.read_bytes())
+        version, url, length = release_item(FEED.read_bytes())
         name = f"Ladelo-{version}.dmg"
         if name not in verify_downloads() or (LEGACY.parent / name).stat().st_size != length:
             raise ValueError(f"Missing signed release mirror: {name}")
-        print(f"https://ladelo.app/downloads/{name}")
+        print(url)
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="e.g. 0.1.1")

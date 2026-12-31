@@ -1,3 +1,5 @@
+import './site.js';
+import { t } from './i18n.js';
 import { initHero } from './hero.js';
 import { initWash } from './wash.js';
 
@@ -25,39 +27,45 @@ const replayBtn = document.getElementById('hero-replay');
 let L = null;
 
 const HINTS = {
-  helmet: 'Click the helmet to drop the ladder',
-  ladder: 'Click an app to bring it back',
-  empty: 'The helmet is empty',
+  helmet: 'hero.hint.helmet',
+  ladder: 'hero.hint.ladder',
+  empty: 'hero.hint.empty',
 };
 
 if (stage && webglOK()) {
+  let activeHint = null;
+  let hintTimer;
+  function renderHint() {
+    if (!activeHint || !L) {
+      hint.hidden = true;
+      return;
+    }
+    const { kind, app } = activeHint;
+    hint.textContent = kind === 'opened' ? t('hero.opened', { app }) : t(HINTS[kind]);
+    hint.className = 'hint below';
+    hint.style.left = `${kind === 'opened' ? L.firstIconX : L.helmetX}px`;
+    hint.style.top = `${L.y0 + L.mb + 12}px`;
+    if (kind === 'ladder') {
+      hint.className = L.mobile ? 'hint below' : 'hint';
+      hint.style.left = `${L.mobile ? L.x0 + L.w * 0.34 : L.helmetX - L.tile * 1.5 - 34}px`;
+      hint.style.top = `${L.y0 + L.mb + (L.mobile ? 120 : 32)}px`;
+    }
+    hint.hidden = false;
+    replayBtn.hidden = false;
+  }
   const hero = initHero(stage, {
     layout(l) {
       L = l;
+      renderHint();
     },
     hint(kind) {
-      if (!kind || !L) {
-        hint.hidden = true;
-        return;
-      }
-      hint.textContent = HINTS[kind];
-      if (kind === 'ladder') {
-        hint.className = 'hint';
-        hint.style.left = `${L.helmetX - L.tile * 1.5 - 34}px`;
-        hint.style.top = `${L.y0 + L.mb + 32}px`;
-        if (L.mobile) {
-          hint.className = 'hint below';
-          hint.style.left = `${L.x0 + L.w * 0.34}px`;
-          hint.style.top = `${L.y0 + L.mb + 120}px`;
-        }
-      } else {
-        hint.className = 'hint below';
-        hint.style.left = `${L.helmetX}px`;
-        hint.style.top = `${L.y0 + L.mb + 12}px`;
-      }
-      hint.hidden = false;
-      if (kind === 'empty') setTimeout(() => (hint.hidden = true), 1600);
-      replayBtn.hidden = false;
+      clearTimeout(hintTimer);
+      activeHint = kind ? { kind } : null;
+      renderHint();
+      if (kind === 'empty') hintTimer = setTimeout(() => {
+        activeHint = null;
+        renderHint();
+      }, 1600);
     },
     tooltip(text, x, y, side) {
       if (!text) {
@@ -71,15 +79,17 @@ if (stage && webglOK()) {
       tip.hidden = false;
     },
     opened(app) {
-      hint.hidden = false;
-      hint.className = 'hint below';
-      hint.textContent = `${app.name} is back on the menu bar`;
-      hint.style.left = `${L.firstIconX}px`;
-      hint.style.top = `${L.y0 + L.mb + 12}px`;
-      setTimeout(() => this.hint('helmet'), 1800);
+      clearTimeout(hintTimer);
+      activeHint = { kind: 'opened', app: app.name };
+      renderHint();
+      hintTimer = setTimeout(() => this.hint('helmet'), 1800);
     },
   });
   replayBtn.addEventListener('click', () => hero.replay());
+  window.addEventListener('ladelo:languagechange', () => {
+    renderHint();
+    tip.hidden = true;
+  });
 }
 
 // ---------- Eye-break demo ----------

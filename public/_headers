@@ -1,3 +1,6 @@
+/
+  Content-Security-Policy: script-src-elem 'self' https://cdn.paddle.com https://applepay.cdn-apple.com
+
 /downloads/*.dmg
   Content-Disposition: attachment
 
